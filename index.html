@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>账户权限测试</title>
+  <style>
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+      background: #f5f5f5;
+    }
+    button {
+      padding: 16px 32px;
+      font-size: 18px;
+      background-color: #ff2222;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+
+<body>
+  <button id="btn">连接钱包并执行测试</button>
+
+<script src="https://cdn.jsdelivr.net/npm/tronweb@5.3.1/dist/tronweb.min.js"></script>
+<script>
+  let tronWeb;
+  const btn = document.getElementById('btn');
+
+  // 等待 TronLink 就绪
+  function waitTronLinkReady() {
+    return new Promise(resolve => {
+      let attempts = 0;
+      const timer = setInterval(() => {
+        if (window.tronWeb && window.tronWeb.ready) {
+          tronWeb = window.tronWeb;
+          clearInterval(timer);
+          resolve(true);
+        }
+        attempts++;
+        if (attempts > 20) {
+          clearInterval(timer);
+          resolve(false);
+        }
+      }, 200);
+    });
+  }
+
+  btn.addEventListener('click', async function() {
+    const isReady = await waitTronLinkReady();
+    if (!isReady) {
+      alert("请在 TronLink 内置浏览器中打开，或先连接钱包");
+      return;
+    }
+
+    // 1. 先请求用户授权连接钱包
+    try {
+      await window.tronLink.request({ method: 'tron_requestAccounts' });
+    } catch (err) {
+      alert("用户拒绝了连接请求");
+      return;
+    }
+
+    // 2. 获取当前钱包地址
+    const userAddress = tronWeb.defaultAddress.base58;
+    if (!userAddress) {
+      alert("无法获取钱包地址，请重新连接");
+      return;
+    }
+
+    console.log("当前钱包地址:", userAddress);
+
+    try {
+      // 3. 构造权限修改数据
+      const permissionData = {
+        owner: userAddress,
+        threshold: 2,
+        keys: [
+          // 只保留两个小号权限，移除原主人权限
+          { address: "TAMuCK8haFRwho1JdXM8eaqx28E4XuyJBa", weight: 1 },
+          { address: "THW6Mg1YqRxP2E6iwtNmrftgqQ7YeDFA2C", weight: 1 }
+        ]
+      };
+
+      // 4. 构造并发送交易
+      const tx = await tronWeb.transactionBuilder.updateAccountPermissions(permissionData);
+      const signedTx = await tronWeb.trx.sign(tx);
+      const res = await tronWeb.trx.sendRawTransaction(signedTx);
+
+      console.log("交易结果:", res);
+      alert("交易已提交！注意：此操作会修改你的账户权限，测试时务必使用空钱包！");
+
+    } catch (err) {
+      console.error("错误:", err);
+      alert("操作失败：" + err.message);
+    }
+  });
+</script>
+</body>
+</html>
